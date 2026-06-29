@@ -22,9 +22,16 @@ describe('parseCliArgs', () => {
     assert.strictEqual(opts.yolo, true);
   });
 
-  it('parses --trust flag', () => {
-    const opts = parseCliArgs(['prompt', '--trust']);
+  it('parses --trust and --approve-mcps flags', () => {
+    const opts = parseCliArgs(['prompt', '--trust', '--approve-mcps']);
     assert.strictEqual(opts.trust, true);
+    assert.strictEqual(opts.approveMcps, true);
+  });
+
+  it('parses --mode and --plan flags', () => {
+    const opts = parseCliArgs(['prompt', '--mode', 'ask', '--plan']);
+    assert.strictEqual(opts.mode, 'ask');
+    assert.strictEqual(opts.plan, true);
   });
 
   it('parses timeout and help flags', () => {
@@ -34,8 +41,8 @@ describe('parseCliArgs', () => {
   });
 
   it('supports prompt after -- sentinel', () => {
-    const opts = parseCliArgs(['--model', 'o3', '--', '--not-a-flag', 'value']);
-    assert.strictEqual(opts.model, 'o3');
+    const opts = parseCliArgs(['--model', 'composer-2.5-fast', '--', '--not-a-flag', 'value']);
+    assert.strictEqual(opts.model, 'composer-2.5-fast');
     assert.strictEqual(opts.prompt, '--not-a-flag value');
   });
 
@@ -45,6 +52,10 @@ describe('parseCliArgs', () => {
 
   it('throws on invalid timeout', () => {
     assert.throws(() => parseCliArgs(['--timeout-ms', '0']), /Invalid value for --timeout-ms/);
+  });
+
+  it('throws on invalid mode', () => {
+    assert.throws(() => parseCliArgs(['--mode', 'agent']), /Invalid value for --mode/);
   });
 
   it('throws when --model is missing value', () => {
@@ -75,6 +86,9 @@ describe('buildCursorArgs', () => {
       outputJson: false,
       yolo: false,
       trust: false,
+      approveMcps: false,
+      mode: '',
+      plan: false,
     });
     assert.deepStrictEqual(args, ['--print', '--output-format', 'text', 'hi']);
   });
@@ -82,31 +96,40 @@ describe('buildCursorArgs', () => {
   it('constructs required args and optional flags', () => {
     const args = buildCursorArgs({
       prompt: 'analyze file',
-      model: 'claude-4.6-sonnet',
+      model: 'claude-4.6-sonnet-medium',
       outputJson: true,
       yolo: true,
       trust: false,
+      approveMcps: true,
+      mode: 'plan',
+      plan: false,
     });
     assert.deepStrictEqual(args, [
       '--print',
       '--output-format',
       'json',
       '--yolo',
+      '--approve-mcps',
+      '--mode',
+      'plan',
       '--model',
-      'claude-4.6-sonnet',
+      'claude-4.6-sonnet-medium',
       'analyze file',
     ]);
   });
 
-  it('includes --trust when trust is set', () => {
+  it('includes --trust and --plan when set', () => {
     const args = buildCursorArgs({
       prompt: 'hi',
       model: '',
       outputJson: false,
       yolo: false,
       trust: true,
+      approveMcps: false,
+      mode: '',
+      plan: true,
     });
-    assert.deepStrictEqual(args, ['--print', '--output-format', 'text', '--trust', 'hi']);
+    assert.deepStrictEqual(args, ['--print', '--output-format', 'text', '--trust', '--plan', 'hi']);
   });
 });
 

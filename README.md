@@ -28,7 +28,7 @@ A zero-dependency Node.js wrapper that lets any agent platform invoke **Cursor A
 - **Headless execution** — runs `cursor-agent --print --output-format text "…"` non-interactively
 - **Cross-platform** — Windows (`cmd.exe` wrapper with `%`-escaping) and Unix/macOS (direct spawn) handled automatically
 - **Automatic fallback** — tries `agent`, then `cursor-agent`, then platform-specific paths, then `npx -y @cursor/agent`
-- **Multi-model** — supports Claude, GPT, Gemini, and Composer models via `--model`
+- **Multi-model** — supports Claude, GPT, Gemini, Composer, Grok, Kimi, GLM, and more via `--model` (see [Model notes](#model-notes))
 - **Yolo mode** — `--yolo` auto-approves all tool calls for fully non-interactive pipelines
 - **Workspace trust** — `--trust` suppresses workspace permission prompts in headless environments
 - **JSON output** — structured output for automation pipelines
@@ -88,6 +88,7 @@ Expected output when everything is ready:
 ```
 OK  Node: v20.11.1
 OK  Cursor Agent CLI: found
+OK  Cursor Agent auth: logged in
 Headless mode ready. Use scripts/ask-cursor.mjs to run Cursor Agent.
 ```
 
@@ -129,6 +130,8 @@ The `PROMPT` argument is required unless you are piping input from stdin.
 | ---------------- | ----- | ------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
 | `PROMPT`         | —     | string (positional) | required   | The question or task for Cursor Agent.                                                             |
 | `--model`        | `-m`  | string              | `auto`     | Model to use. Forwarded to `cursor-agent --model`. See [Model notes](#model-notes).                |
+| `--mode`         | —     | `plan` \| `ask`     | _(none)_   | Read-only mode: `plan` for planning, `ask` for Q&A. Forwarded to `cursor-agent --mode`.            |
+| `--plan`         | —     | boolean             | `false`    | Shorthand for `--mode plan`.                                                                       |
 | `--json`         | —     | boolean             | `false`    | Map to `--output-format json` for structured output.                                               |
 | `--yolo`         | —     | boolean             | `false`    | Auto-approve all tool calls (`cursor-agent --yolo`). Required for fully non-interactive pipelines. |
 | `--trust`        | —     | boolean             | `false`    | Trust the workspace without prompting (`cursor-agent --trust`). Intended for headless-only use.    |
@@ -140,23 +143,35 @@ The `PROMPT` argument is required unless you are piping input from stdin.
 
 ### Model notes
 
-Cursor recommends `auto` by default, which selects the best available model for your account. Explicit model IDs can be passed with `--model`:
-
-| Model ID            | Description                 |
-| ------------------- | --------------------------- |
-| `claude-4.6-opus`   | Anthropic Claude Opus 4.6   |
-| `claude-4.6-sonnet` | Anthropic Claude Sonnet 4.6 |
-| `composer-1.5`      | Cursor Composer 1.5         |
-| `gemini-3.1-pro`    | Google Gemini Pro           |
-| `gpt-5.3-codex`     | OpenAI GPT Codex            |
-
-To list all models available to your account:
+Cursor recommends `auto` by default, which selects the best available model for your account. Model IDs are **account- and version-specific** — always verify before scripting:
 
 ```bash
 cursor-agent --list-models
+# or: agent models
 ```
 
-See [cursor.com/docs/models](https://cursor.com/docs/models) for the current full list.
+Cursor exposes **tiered IDs** (effort, speed, thinking). Bare names like `claude-4.6-opus` are no longer valid; use suffixed IDs instead.
+
+| Use case              | Example ID (verify with `--list-models`) |
+| --------------------- | ---------------------------------------- |
+| Let Cursor choose     | `auto`                                   |
+| Cursor agentic coding | `composer-2.5-fast`                      |
+| Balanced Claude       | `claude-4.6-sonnet-medium`               |
+| Strong Claude         | `claude-opus-4-8-high`                   |
+| Codex-style coding    | `gpt-5.3-codex`                          |
+| Google                | `gemini-3.1-pro`                         |
+
+Other families (Grok, Kimi, GLM, GPT 5.4/5.5, etc.) appear in `--list-models` depending on your plan.
+
+**Parameterized overrides** — the CLI accepts bracket syntax for effort/context/fast toggles:
+
+```bash
+cursor-agent --print --model 'claude-opus-4-8[context=1m,effort=high,fast=false]' "PROMPT"
+```
+
+For CI and automation that must survive catalog updates, prefer `--model auto`.
+
+See [cursor.com/docs/models](https://cursor.com/docs/models) for descriptions and pricing.
 
 ### Input methods
 
@@ -181,10 +196,13 @@ The wrapper runs the following under the hood:
 ```bash
 cursor-agent --print --output-format text "PROMPT"
 # With optional additions:
-#   --model claude-4.6-opus
+#   --model composer-2.5-fast
+#   --model claude-opus-4-8-high
+#   --mode plan
 #   --output-format json
 #   --yolo
 #   --trust
+#   --approve-mcps
 ```
 
 ### Exit codes
@@ -267,13 +285,9 @@ Codex discovers skills under `.agents/skills/`.
 
 ### GitHub Copilot CLI
 
-Use Copilot CLI headlessly and select a Cursor-compatible model via `COPILOT_MODEL`:
+This wrapper invokes **Cursor Agent**, not GitHub Copilot. Copilot CLI is a separate product with its own models and auth.
 
-```bash
-copilot -p "Review this function for bugs"
-```
-
-See [references/copilot-cli.md](.claude/skills/omega-cursor-cli/references/copilot-cli.md) for the full Copilot CLI reference.
+If you use Copilot CLI independently, keep it separate from `ask-cursor.mjs`. See [references/copilot-cli.md](.claude/skills/omega-cursor-cli/references/copilot-cli.md).
 
 ### Antigravity IDE
 
@@ -301,7 +315,7 @@ Two tasks are included in `.vscode/tasks.json`:
 cp -r omega-cursor-cli/.claude /path/to/target-project/
 ```
 
-This alone is sufficient for **Claude Code**, **Cursor**, and **GitHub Copilot CLI**.
+This alone is sufficient for **Claude Code** and **Cursor**.
 
 ### Full suite (optional, platform-specific)
 
@@ -341,7 +355,8 @@ node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
 # Detailed architectural review
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
   "Analyze the component hierarchy in src/ and suggest improvements" \
-  --model claude-4.6-opus
+  --model claude-opus-4-8-high \
+  --mode plan
 ```
 
 ### Brainstorming
@@ -383,12 +398,18 @@ node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
 # Use Claude Opus for complex analysis
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
   "Deep architectural review of this codebase" \
-  --model claude-4.6-opus
+  --model claude-opus-4-8-high
 
 # Use Claude Sonnet for balanced speed/quality
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
   "Summarize this PR diff" \
-  --model claude-4.6-sonnet
+  --model claude-4.6-sonnet-medium
+
+# Use Cursor Composer for agentic coding
+node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
+  "Refactor this module for readability" \
+  --model composer-2.5-fast \
+  --yolo --trust
 
 # Use GPT for Codex-style tasks
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
@@ -458,7 +479,7 @@ if [ $? -eq 124 ]; then echo "Cursor Agent timed out"; fi
   run: |
     node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
       "Review the changes in this PR for security issues" \
-      --model claude-4.6-sonnet \
+      --model claude-4.6-sonnet-medium \
       --yolo \
       --timeout-ms 300000
 ```

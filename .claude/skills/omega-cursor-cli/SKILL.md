@@ -17,10 +17,13 @@ node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs "USER_PROMPT"
 
 Supported options:
 
-- `--model MODEL`
+- `--model MODEL` — use `auto` or run `cursor-agent --list-models` for current IDs (e.g. `composer-2.5-fast`, `claude-4.6-sonnet-medium`)
+- `--mode plan|ask` — read-only planning or Q&A
+- `--plan` — shorthand for `--mode plan`
 - `--json` (maps to `cursor-agent --output-format json`)
 - `--yolo` (maps to `cursor-agent --yolo` / `--force`, auto-approves all tool calls)
 - `--trust` (maps to `cursor-agent --trust`, trusts workspace without prompting)
+- `--approve-mcps` (maps to `cursor-agent --approve-mcps`, auto-approves MCP servers)
 - `--timeout-ms N`
 
 ## Setup and troubleshooting
@@ -37,6 +40,7 @@ node .claude/skills/omega-cursor-cli/scripts/verify-setup.mjs
 See references:
 
 - `references/headless.md`
+- `references/cursor-agent.md`
 - `references/installation.md`
 - `references/auth.md`
 - `references/copy-and-run.md`

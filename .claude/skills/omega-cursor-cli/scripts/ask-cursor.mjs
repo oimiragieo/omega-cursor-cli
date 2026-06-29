@@ -2,8 +2,8 @@
 /**
  * Headless Cursor Agent CLI wrapper.
  * Usage:
- *   node ask-cursor.mjs "your prompt" [--model MODEL] [--json] [--yolo] [--trust] [--timeout-ms N]
- *   echo "prompt" | node ask-cursor.mjs [--model MODEL] [--json] [--yolo] [--trust] [--timeout-ms N]
+ *   node ask-cursor.mjs "your prompt" [--model MODEL] [--mode plan|ask] [--plan] [--json] [--yolo] [--trust] [--approve-mcps] [--timeout-ms N]
+ *   echo "prompt" | node ask-cursor.mjs [options]   (prompt from stdin)
  */
 import { spawn } from 'child_process';
 import path from 'path';
@@ -12,11 +12,13 @@ import { fileURLToPath } from 'url';
 import { assertNonEmptyPrompt, parseCliArgs } from './parse-args.mjs';
 
 const USAGE =
-  'Usage: node ask-cursor.mjs "prompt" [--model MODEL] [--json] [--yolo] [--trust] [--timeout-ms N]\n' +
+  'Usage: node ask-cursor.mjs "prompt" [--model MODEL] [--mode plan|ask] [--plan] [--json] [--yolo] [--trust] [--approve-mcps] [--timeout-ms N]\n' +
   '       echo "prompt" | node ask-cursor.mjs [options]   (prompt from stdin)\n' +
   'Notes: --json maps to --output-format json; --yolo maps to --force (auto-approve all);\n' +
   '       --trust trusts the workspace without prompting (headless only);\n' +
+  '       --approve-mcps auto-approves MCP servers; --plan is shorthand for --mode plan;\n' +
   '       --sandbox is a deprecated alias for --yolo.\n' +
+  'Models: run cursor-agent --list-models for current IDs (e.g. auto, composer-2.5-fast).\n' +
   'Exit codes: 0 success, 1 error, 124 timeout';
 const MAX_STDIN_BYTES_DEFAULT = 50 * 1024 * 1024;
 const MAX_STDIN_BYTES = Number.parseInt(process.env.ASK_CURSOR_MAX_STDIN_BYTES, 10);
@@ -25,11 +27,22 @@ const EFFECTIVE_MAX_STDIN_BYTES =
     ? MAX_STDIN_BYTES
     : MAX_STDIN_BYTES_DEFAULT;
 
-export function buildCursorArgs({ prompt, model, outputJson, yolo, trust, approveMcps }) {
+export function buildCursorArgs({
+  prompt,
+  model,
+  outputJson,
+  yolo,
+  trust,
+  approveMcps,
+  mode,
+  plan,
+}) {
   const cliArgs = ['--print', '--output-format', outputJson ? 'json' : 'text'];
   if (yolo) cliArgs.push('--yolo');
   if (trust) cliArgs.push('--trust');
   if (approveMcps) cliArgs.push('--approve-mcps');
+  if (plan) cliArgs.push('--plan');
+  if (mode) cliArgs.push('--mode', mode);
   if (model) cliArgs.push('--model', model);
   cliArgs.push(prompt.trim());
   return cliArgs;
@@ -240,6 +253,8 @@ async function run(promptText, opts) {
     yolo: opts.yolo,
     trust: opts.trust,
     approveMcps: opts.approveMcps,
+    mode: opts.mode,
+    plan: opts.plan,
   });
   const runOptions = {
     stdio: ['ignore', 'pipe', 'pipe'],

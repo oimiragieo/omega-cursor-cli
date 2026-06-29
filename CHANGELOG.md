@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Docs: refresh model guidance for tiered Cursor IDs (`composer-2.5-fast`, `claude-4.6-sonnet-medium`, `claude-opus-4-8-high`); remove stale bare IDs (`claude-4.6-opus`, `composer-1.5`).
+- Docs: document bracket model override syntax, `--list-models`, and expanded model families (Grok, Kimi, GLM).
+- Docs: fix Copilot CLI section — this wrapper invokes Cursor Agent, not Copilot.
+- Docs: expand `references/cursor-agent.md`; sync SKILL, headless, commands, and cursor rules with harness flags.
+- Feat: add `--mode plan|ask` and `--plan` passthrough to `cursor-agent`.
+- Feat: `verify-setup.mjs` now checks Cursor Agent auth via `status` / `whoami`.
+- Fix: sync `ask-cursor.mjs` USAGE with `--approve-mcps` and model listing hint.
+- Test: add coverage for `--approve-mcps`, `--mode`, `--plan`; update examples to current model IDs.
+
 - Fix: rename `--sandbox` wrapper flag to `--yolo` (matching `cursor-agent --yolo`); `--sandbox` kept as a deprecated alias with a warning. `--force` was the wrong mapping — `--yolo` is the correct alias per the cursor-agent help.
 - Fix: `--sandbox` in cursor-agent takes a value (`enabled`/`disabled`) and is unrelated to auto-approval; using `--yolo` eliminates the naming collision.
 - Feat: add `--trust` flag mapping to `cursor-agent --trust` (trust workspace without prompting, headless-only).
