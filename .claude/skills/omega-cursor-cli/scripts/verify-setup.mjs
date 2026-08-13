@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Verify omega-cursor-cli headless setup: Node and Cursor Agent CLI only. No MCP required.
+ * Verify omega-cursor-cli headless setup: Node, Cursor Agent CLI, and auth. No MCP required.
  * Exit 0 if all OK, 1 otherwise. Read-only.
  * Usage: node verify-setup.mjs
  */
 import { execSync } from 'child_process';
 
 const MIN_NODE_MAJOR = 18;
+const INSTALL_HINT =
+  'Install Cursor Agent CLI: curl https://cursor.com/install -fsS | bash  (Windows PowerShell: irm https://cursor.com/install?win32=true | iex). Then ensure ~/.local/bin is on PATH.';
 
 function checkNode() {
   const v = process.version.slice(1).split('.')[0];
@@ -28,19 +30,31 @@ function checkCursorAgentCLI() {
       // try next candidate
     }
   }
-  try {
-    execSync('npx -y @cursor/agent --version', {
-      stdio: 'pipe',
-      timeout: 15000,
-    });
-    return { ok: true, how: 'npx @cursor/agent' };
-  } catch {
-    return {
-      ok: false,
-      message:
-        'Cursor Agent CLI not found. Install: npm install -g @cursor/agent or use npx -y @cursor/agent',
-    };
+  return {
+    ok: false,
+    message: `Cursor Agent CLI not found. ${INSTALL_HINT}`,
+  };
+}
+
+function checkCursorAgentAuth() {
+  if (process.env.CURSOR_API_KEY && process.env.CURSOR_API_KEY.trim()) {
+    return { ok: true, detail: 'CURSOR_API_KEY is set' };
   }
+  const candidates = ['agent status', 'cursor-agent status'];
+  for (const cmd of candidates) {
+    try {
+      const output = execSync(cmd, { stdio: 'pipe', timeout: 10000, encoding: 'utf8' });
+      if (/logged in/i.test(output)) {
+        return { ok: true, detail: output.trim().split('\n')[0] };
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  return {
+    ok: false,
+    message: 'Not authenticated. Run: cursor-agent login  (or set CURSOR_API_KEY for headless/CI)',
+  };
 }
 
 function main() {
@@ -63,10 +77,20 @@ function main() {
     allOk = false;
   }
 
+  if (cursorResult.ok) {
+    const authResult = checkCursorAgentAuth();
+    if (authResult.ok) {
+      report.push('OK Cursor Agent auth: ' + (authResult.detail || 'logged in'));
+    } else {
+      report.push('MISSING Cursor Agent auth: ' + authResult.message);
+      allOk = false;
+    }
+  }
+
   report.push(
     'Headless mode: no MCP config required. Use scripts/ask-cursor.mjs to run cursor-agent.'
   );
-  report.push('Auth: run `cursor-agent login` once if prompted, then retry.');
+  report.push('Models: run cursor-agent --list-models to see IDs available to your account.');
 
   console.log(report.join('\n'));
   process.exit(allOk ? 0 : 1);

@@ -11,4 +11,4 @@ node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs "PROMPT" --yolo
 ```
 
 This maps to `cursor-agent --yolo` (alias for `--force`). Auto-approves all tool calls.
-Note: `--sandbox` still works as a deprecated alias for `--yolo`.
+Do not confuse with `--sandbox enabled|disabled`, which controls command sandboxing only.

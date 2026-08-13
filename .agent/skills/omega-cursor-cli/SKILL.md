@@ -11,7 +11,7 @@ Run from project root:
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs "USER_PROMPT"
 ```
 
-Use `--model`, `--json`, `--yolo`, `--trust`, and `--timeout-ms` as needed.
+Use `--model` (prefer `auto` or `cursor-agent --list-models`), `--mode plan|ask`, `--plan`, `--json`, `--yolo`, `--trust`, `--approve-mcps`, `--sandbox enabled|disabled`, and `--timeout-ms` as needed.
 If setup fails, run:
 
 ```bash

@@ -27,9 +27,10 @@ A zero-dependency Node.js wrapper that lets any agent platform invoke **Cursor A
 
 - **Headless execution** — runs `cursor-agent --print --output-format text "…"` non-interactively
 - **Cross-platform** — Windows (`cmd.exe` wrapper with `%`-escaping) and Unix/macOS (direct spawn) handled automatically
-- **Automatic fallback** — tries `agent`, then `cursor-agent`, then platform-specific paths, then `npx -y @cursor/agent`
-- **Multi-model** — supports Claude, GPT, Gemini, and Composer models via `--model`
+- **Automatic fallback** — tries `agent`, then `cursor-agent`, then Windows platform-specific paths
+- **Multi-model** — supports Claude, GPT, Gemini, Composer, Grok, and more via `--model` (see [Model notes](#model-notes))
 - **Yolo mode** — `--yolo` auto-approves all tool calls for fully non-interactive pipelines
+- **Sandbox control** — `--sandbox enabled|disabled` forwards to Cursor CLI command sandboxing
 - **Workspace trust** — `--trust` suppresses workspace permission prompts in headless environments
 - **JSON output** — structured output for automation pipelines
 - **Timeout control** — wrapper-side `--timeout-ms` with exit code `124` on expiry
@@ -41,12 +42,12 @@ A zero-dependency Node.js wrapper that lets any agent platform invoke **Cursor A
 
 ## Prerequisites
 
-| Requirement      | Minimum version | Install                          |
-| ---------------- | --------------- | -------------------------------- |
-| Node.js          | 18+             | [nodejs.org](https://nodejs.org) |
-| Cursor Agent CLI | latest          | `npm install -g @cursor/agent`   |
+| Requirement      | Minimum version | Install                                                                            |
+| ---------------- | --------------- | ---------------------------------------------------------------------------------- |
+| Node.js          | 18+             | [nodejs.org](https://nodejs.org)                                                   |
+| Cursor Agent CLI | latest          | `curl https://cursor.com/install -fsS \| bash` (see [Installation](#installation)) |
 
-Cursor Agent CLI requires a one-time sign-in. Run `cursor-agent login` in a terminal and complete the authentication flow; credentials are cached and reused by all subsequent headless calls.
+Cursor Agent CLI requires authentication via `cursor-agent login` or `CURSOR_API_KEY`. Credentials (or the API key) are reused by subsequent headless calls.
 
 ---
 
@@ -54,17 +55,24 @@ Cursor Agent CLI requires a one-time sign-in. Run `cursor-agent login` in a term
 
 ### 1. Install Cursor Agent CLI
 
+Official installer ([docs](https://cursor.com/docs/cli/installation)) — the npm package `@cursor/agent` is **not** published:
+
 ```bash
-npm install -g @cursor/agent
+# macOS, Linux, WSL
+curl https://cursor.com/install -fsS | bash
+
+# Windows (PowerShell)
+irm 'https://cursor.com/install?win32=true' | iex
 ```
 
-Or use without a global install — the wrapper automatically falls back to `npx -y @cursor/agent`.
+Ensure `~/.local/bin` is on your PATH, then verify with `agent --version`. Update later with `agent update`.
 
 ### 2. One-time authentication
 
 ```bash
 cursor-agent login
 # Complete the sign-in prompt. This only needs to happen once.
+# CI / headless alternative: export CURSOR_API_KEY=...
 ```
 
 ### 3. Copy the skill into your project
@@ -88,6 +96,7 @@ Expected output when everything is ready:
 ```
 OK  Node: v20.11.1
 OK  Cursor Agent CLI: found
+OK  Cursor Agent auth: logged in
 Headless mode ready. Use scripts/ask-cursor.mjs to run Cursor Agent.
 ```
 
@@ -125,38 +134,48 @@ The `PROMPT` argument is required unless you are piping input from stdin.
 
 ### Options
 
-| Option           | Short | Type                | Default    | Description                                                                                        |
-| ---------------- | ----- | ------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
-| `PROMPT`         | —     | string (positional) | required   | The question or task for Cursor Agent.                                                             |
-| `--model`        | `-m`  | string              | `auto`     | Model to use. Forwarded to `cursor-agent --model`. See [Model notes](#model-notes).                |
-| `--json`         | —     | boolean             | `false`    | Map to `--output-format json` for structured output.                                               |
-| `--yolo`         | —     | boolean             | `false`    | Auto-approve all tool calls (`cursor-agent --yolo`). Required for fully non-interactive pipelines. |
-| `--trust`        | —     | boolean             | `false`    | Trust the workspace without prompting (`cursor-agent --trust`). Intended for headless-only use.    |
-| `--approve-mcps` | —     | boolean             | `false`    | Automatically approve MCP server usage (`cursor-agent --approve-mcps`).                            |
-| `--timeout-ms`   | —     | integer             | `0` (none) | Abort after N milliseconds. Exit code `124` on timeout. Must be a positive integer.                |
-| `--help`         | `-h`  | boolean             | `false`    | Print usage and exit.                                                                              |
-| `--sandbox`      | —     | boolean             | —          | **Deprecated.** Alias for `--yolo`. Will be removed in a future version.                           |
-| `--`             | —     | sentinel            | —          | Everything after `--` is treated as part of the prompt. Useful when the prompt starts with `-`.    |
+| Option           | Short | Type                    | Default    | Description                                                                                                    |
+| ---------------- | ----- | ----------------------- | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `PROMPT`         | —     | string (positional)     | required   | The question or task for Cursor Agent.                                                                         |
+| `--model`        | `-m`  | string                  | `auto`     | Model to use. Forwarded to `cursor-agent --model`. See [Model notes](#model-notes).                            |
+| `--mode`         | —     | `plan` \| `ask`         | _(none)_   | Read-only mode: `plan` for planning, `ask` for Q&A. Forwarded to `cursor-agent --mode`.                        |
+| `--plan`         | —     | boolean                 | `false`    | Shorthand for `--mode plan`.                                                                                   |
+| `--json`         | —     | boolean                 | `false`    | Map to `--output-format json` for structured output.                                                           |
+| `--yolo`         | —     | boolean                 | `false`    | Auto-approve all tool calls (`cursor-agent --yolo` / `--force`). Required for fully non-interactive pipelines. |
+| `--trust`        | —     | boolean                 | `false`    | Trust the workspace without prompting (`cursor-agent --trust`). Intended for headless-only use.                |
+| `--approve-mcps` | —     | boolean                 | `false`    | Automatically approve MCP server usage (`cursor-agent --approve-mcps`).                                        |
+| `--sandbox`      | —     | `enabled` \| `disabled` | _(unset)_  | Forwarded to `cursor-agent --sandbox`. Command sandboxing — **not** auto-approve (use `--yolo`).               |
+| `--timeout-ms`   | —     | integer                 | `0` (none) | Abort after N milliseconds. Exit code `124` on timeout. Must be a positive integer.                            |
+| `--help`         | `-h`  | boolean                 | `false`    | Print usage and exit.                                                                                          |
+| `--`             | —     | sentinel                | —          | Everything after `--` is treated as part of the prompt. Useful when the prompt starts with `-`.                |
 
 ### Model notes
 
-Cursor recommends `auto` by default, which selects the best available model for your account. Explicit model IDs can be passed with `--model`:
-
-| Model ID            | Description                 |
-| ------------------- | --------------------------- |
-| `claude-4.6-opus`   | Anthropic Claude Opus 4.6   |
-| `claude-4.6-sonnet` | Anthropic Claude Sonnet 4.6 |
-| `composer-1.5`      | Cursor Composer 1.5         |
-| `gemini-3.1-pro`    | Google Gemini Pro           |
-| `gpt-5.3-codex`     | OpenAI GPT Codex            |
-
-To list all models available to your account:
+Cursor recommends `auto` by default, which selects the best available model for your account. Model IDs are **account- and version-specific** — always verify before scripting:
 
 ```bash
 cursor-agent --list-models
+# or: agent models
 ```
 
-See [cursor.com/docs/models](https://cursor.com/docs/models) for the current full list.
+Cursor exposes **tiered IDs** (effort, speed, thinking). Prefer flat slugs from `--list-models` — effort/thinking/fast are part of the ID.
+
+| Use case              | Example ID (verify with `--list-models`) |
+| --------------------- | ---------------------------------------- |
+| Let Cursor choose     | `auto`                                   |
+| Cursor agentic coding | `composer-2.5-fast`                      |
+| Balanced Claude       | `claude-sonnet-5-thinking-medium`        |
+| Strong Claude         | `claude-opus-5-thinking-high`            |
+| Codex-style coding    | `gpt-5.3-codex`                          |
+| GPT Sol               | `gpt-5.6-sol-high`                       |
+| Cursor Grok           | `cursor-grok-4.6-high`                   |
+| Google                | `gemini-3.7-flash-high`                  |
+
+Other families (Fable, Luna/Terra, older Opus 4.8, etc.) appear in `--list-models` depending on your plan. Catalog examples above were checked against CLI `2026.08.11`.
+
+For CI and automation that must survive catalog updates, prefer `--model auto`.
+
+See [cursor.com/docs/models](https://cursor.com/docs/models) and [CLI parameters](https://cursor.com/docs/cli/reference/parameters).
 
 ### Input methods
 
@@ -181,10 +200,14 @@ The wrapper runs the following under the hood:
 ```bash
 cursor-agent --print --output-format text "PROMPT"
 # With optional additions:
-#   --model claude-4.6-opus
+#   --model composer-2.5-fast
+#   --model claude-opus-5-thinking-high
+#   --mode plan
 #   --output-format json
 #   --yolo
 #   --trust
+#   --approve-mcps
+#   --sandbox disabled
 ```
 
 ### Exit codes
@@ -201,10 +224,11 @@ cursor-agent --print --output-format text "PROMPT"
 
 ### Environment variables
 
-| Variable                     | Default            | Description                                                                                                                                                                                           |
-| ---------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ASK_CURSOR_MAX_STDIN_BYTES` | `52428800` (50 MB) | Maximum bytes accepted from stdin. Prompts exceeding this limit are rejected with exit code `1`.                                                                                                      |
-| `CURSOR_AGENT_CMD_PATH`      | _(auto-detected)_  | **Windows only.** Absolute path to `cursor-agent.cmd`. Overrides the automatic fallback search, which checks `agent`, `cursor-agent`, `%LOCALAPPDATA%\cursor-agent\cursor-agent.cmd`, and then `npx`. |
+| Variable                     | Default            | Description                                                                                                                              |
+| ---------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `ASK_CURSOR_MAX_STDIN_BYTES` | `52428800` (50 MB) | Maximum bytes accepted from stdin. Prompts exceeding this limit are rejected with exit code `1`.                                         |
+| `CURSOR_API_KEY`             | _(unset)_          | Cursor Agent API key for headless/CI auth ([docs](https://cursor.com/docs/cli/reference/authentication)).                                |
+| `CURSOR_AGENT_CMD_PATH`      | _(auto-detected)_  | **Windows only.** Absolute path to `cursor-agent.cmd`. Overrides the automatic fallback search under `%LOCALAPPDATA%` / `%USERPROFILE%`. |
 
 #### Windows fallback resolution order
 
@@ -215,7 +239,6 @@ On Windows, the wrapper searches for the Cursor Agent binary in this order:
 3. `CURSOR_AGENT_CMD_PATH` environment variable (if set)
 4. `%LOCALAPPDATA%\cursor-agent\cursor-agent.cmd`
 5. `%USERPROFILE%\AppData\Local\cursor-agent\cursor-agent.cmd`
-6. `npx -y @cursor/agent`
 
 To override step 3 explicitly:
 
@@ -267,13 +290,9 @@ Codex discovers skills under `.agents/skills/`.
 
 ### GitHub Copilot CLI
 
-Use Copilot CLI headlessly and select a Cursor-compatible model via `COPILOT_MODEL`:
+This wrapper invokes **Cursor Agent**, not GitHub Copilot. Copilot CLI is a separate product with its own models and auth.
 
-```bash
-copilot -p "Review this function for bugs"
-```
-
-See [references/copilot-cli.md](.claude/skills/omega-cursor-cli/references/copilot-cli.md) for the full Copilot CLI reference.
+If you use Copilot CLI independently, keep it separate from `ask-cursor.mjs`. See [references/copilot-cli.md](.claude/skills/omega-cursor-cli/references/copilot-cli.md).
 
 ### Antigravity IDE
 
@@ -301,7 +320,7 @@ Two tasks are included in `.vscode/tasks.json`:
 cp -r omega-cursor-cli/.claude /path/to/target-project/
 ```
 
-This alone is sufficient for **Claude Code**, **Cursor**, and **GitHub Copilot CLI**.
+This alone is sufficient for **Claude Code** and **Cursor**.
 
 ### Full suite (optional, platform-specific)
 
@@ -341,7 +360,8 @@ node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
 # Detailed architectural review
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
   "Analyze the component hierarchy in src/ and suggest improvements" \
-  --model claude-4.6-opus
+  --model claude-opus-5-thinking-high \
+  --mode plan
 ```
 
 ### Brainstorming
@@ -383,12 +403,18 @@ node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
 # Use Claude Opus for complex analysis
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
   "Deep architectural review of this codebase" \
-  --model claude-4.6-opus
+  --model claude-opus-5-thinking-high
 
 # Use Claude Sonnet for balanced speed/quality
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
   "Summarize this PR diff" \
-  --model claude-4.6-sonnet
+  --model claude-sonnet-5-thinking-medium
+
+# Use Cursor Composer for agentic coding
+node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
+  "Refactor this module for readability" \
+  --model composer-2.5-fast \
+  --yolo --trust
 
 # Use GPT for Codex-style tasks
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
@@ -444,22 +470,24 @@ if [ $? -eq 124 ]; then echo "Cursor Agent timed out"; fi
 
 ```yaml
 - name: Install Cursor Agent CLI
-  run: npm install -g @cursor/agent
-
-- name: Authenticate
-  run: cursor-agent login
-  env:
-    CURSOR_TOKEN: ${{ secrets.CURSOR_TOKEN }}
+  run: curl https://cursor.com/install -fsS | bash
 
 - name: Verify setup
-  run: node .claude/skills/omega-cursor-cli/scripts/verify-setup.mjs
+  env:
+    CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+  run: |
+    echo "$HOME/.local/bin" >> $GITHUB_PATH
+    node .claude/skills/omega-cursor-cli/scripts/verify-setup.mjs
 
 - name: Automated code review
+  env:
+    CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
   run: |
     node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs \
       "Review the changes in this PR for security issues" \
-      --model claude-4.6-sonnet \
+      --model auto \
       --yolo \
+      --trust \
       --timeout-ms 300000
 ```
 
@@ -489,7 +517,7 @@ npm test
 
 Tests are written for the Node.js native test runner (`node:test`). Coverage includes:
 
-- **Unit tests** (`tests/ask-cursor.test.mjs`) — argument parsing (`parseCliArgs`), command construction (`buildCursorArgs`), executable resolution (`getExecutables`), prompt validation (`assertNonEmptyPrompt`), platform-specific behavior, deprecated `--sandbox` alias warning.
+- **Unit tests** (`tests/ask-cursor.test.mjs`) — argument parsing (`parseCliArgs`), command construction (`buildCursorArgs`), executable resolution (`getExecutables`), prompt validation (`assertNonEmptyPrompt`), `--sandbox enabled|disabled` passthrough.
 - **Integration tests** (`tests/ask-cursor.integration.test.mjs`) — end-to-end spawning with a stub `cursor-agent`, timeout handling (exit code `124`), stdin forwarding, JSON output, fallback chain behavior.
 
 ### CI gate
@@ -565,8 +593,12 @@ omega-cursor-cli/
 
 ## Resources
 
-- [Cursor — Agent Skills](https://cursor.com/docs/context/skills)
+- [Cursor CLI — Installation](https://cursor.com/docs/cli/installation)
+- [Cursor CLI — Headless](https://cursor.com/docs/cli/headless)
+- [Cursor CLI — Parameters](https://cursor.com/docs/cli/reference/parameters)
+- [Cursor CLI — Authentication](https://cursor.com/docs/cli/reference/authentication)
 - [Cursor — Models](https://cursor.com/docs/models)
+- [Cursor — Agent Skills](https://cursor.com/docs/context/skills)
 - [Claude Code — Extend Claude with skills](https://code.claude.com/docs/en/skills)
 - [GitHub Copilot — About Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)
 - [VS Code — Use Agent Skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills)

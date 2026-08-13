@@ -22,9 +22,16 @@ describe('parseCliArgs', () => {
     assert.strictEqual(opts.yolo, true);
   });
 
-  it('parses --trust flag', () => {
-    const opts = parseCliArgs(['prompt', '--trust']);
+  it('parses --trust and --approve-mcps flags', () => {
+    const opts = parseCliArgs(['prompt', '--trust', '--approve-mcps']);
     assert.strictEqual(opts.trust, true);
+    assert.strictEqual(opts.approveMcps, true);
+  });
+
+  it('parses --mode and --plan flags', () => {
+    const opts = parseCliArgs(['prompt', '--mode', 'ask', '--plan']);
+    assert.strictEqual(opts.mode, 'ask');
+    assert.strictEqual(opts.plan, true);
   });
 
   it('parses timeout and help flags', () => {
@@ -34,8 +41,8 @@ describe('parseCliArgs', () => {
   });
 
   it('supports prompt after -- sentinel', () => {
-    const opts = parseCliArgs(['--model', 'o3', '--', '--not-a-flag', 'value']);
-    assert.strictEqual(opts.model, 'o3');
+    const opts = parseCliArgs(['--model', 'composer-2.5-fast', '--', '--not-a-flag', 'value']);
+    assert.strictEqual(opts.model, 'composer-2.5-fast');
     assert.strictEqual(opts.prompt, '--not-a-flag value');
   });
 
@@ -47,13 +54,31 @@ describe('parseCliArgs', () => {
     assert.throws(() => parseCliArgs(['--timeout-ms', '0']), /Invalid value for --timeout-ms/);
   });
 
+  it('throws on invalid mode', () => {
+    assert.throws(() => parseCliArgs(['--mode', 'agent']), /Invalid value for --mode/);
+  });
+
   it('throws when --model is missing value', () => {
     assert.throws(() => parseCliArgs(['--model']), /Missing value for --model/);
   });
 
-  it('--sandbox is a deprecated alias for --yolo', () => {
-    const opts = parseCliArgs(['prompt', '--sandbox']);
-    assert.strictEqual(opts.yolo, true);
+  it('parses --sandbox enabled|disabled', () => {
+    const enabled = parseCliArgs(['prompt', '--sandbox', 'enabled']);
+    assert.strictEqual(enabled.sandbox, 'enabled');
+    assert.strictEqual(enabled.yolo, false);
+    const disabled = parseCliArgs(['prompt', '--sandbox', 'disabled']);
+    assert.strictEqual(disabled.sandbox, 'disabled');
+  });
+
+  it('rejects bare --sandbox (not a --yolo alias)', () => {
+    assert.throws(
+      () => parseCliArgs(['prompt', '--sandbox']),
+      /Missing value for --sandbox.*--yolo/
+    );
+  });
+
+  it('throws on invalid sandbox value', () => {
+    assert.throws(() => parseCliArgs(['--sandbox', 'yolo']), /Invalid value for --sandbox/);
   });
 });
 
@@ -75,6 +100,10 @@ describe('buildCursorArgs', () => {
       outputJson: false,
       yolo: false,
       trust: false,
+      approveMcps: false,
+      mode: '',
+      plan: false,
+      sandbox: '',
     });
     assert.deepStrictEqual(args, ['--print', '--output-format', 'text', 'hi']);
   });
@@ -82,46 +111,61 @@ describe('buildCursorArgs', () => {
   it('constructs required args and optional flags', () => {
     const args = buildCursorArgs({
       prompt: 'analyze file',
-      model: 'claude-4.6-sonnet',
+      model: 'claude-sonnet-5-thinking-medium',
       outputJson: true,
       yolo: true,
       trust: false,
+      approveMcps: true,
+      mode: 'plan',
+      plan: false,
+      sandbox: 'disabled',
     });
     assert.deepStrictEqual(args, [
       '--print',
       '--output-format',
       'json',
       '--yolo',
+      '--approve-mcps',
+      '--mode',
+      'plan',
+      '--sandbox',
+      'disabled',
       '--model',
-      'claude-4.6-sonnet',
+      'claude-sonnet-5-thinking-medium',
       'analyze file',
     ]);
   });
 
-  it('includes --trust when trust is set', () => {
+  it('includes --trust and --plan when set', () => {
     const args = buildCursorArgs({
       prompt: 'hi',
       model: '',
       outputJson: false,
       yolo: false,
       trust: true,
+      approveMcps: false,
+      mode: '',
+      plan: true,
+      sandbox: '',
     });
-    assert.deepStrictEqual(args, ['--print', '--output-format', 'text', '--trust', 'hi']);
+    assert.deepStrictEqual(args, ['--print', '--output-format', 'text', '--trust', '--plan', 'hi']);
   });
 });
 
 describe('getExecutables', () => {
-  it('returns Windows-first candidates', () => {
+  it('returns Windows-first candidates without npm package fallback', () => {
     const candidates = getExecutables(['--print', 'x'], true);
     assert.strictEqual(candidates[0].executable, 'cmd.exe');
     assert.deepStrictEqual(candidates[0].args.slice(0, 4), ['/d', '/s', '/c', 'agent']);
     assert.strictEqual(candidates[1].executable, 'cmd.exe');
     assert.deepStrictEqual(candidates[1].args.slice(0, 4), ['/d', '/s', '/c', 'cursor-agent']);
+    assert.ok(!candidates.some((c) => JSON.stringify(c.args).includes('@cursor/agent')));
   });
 
-  it('returns non-Windows candidates', () => {
+  it('returns non-Windows candidates without npm package fallback', () => {
     const candidates = getExecutables(['--print', 'x'], false);
     assert.strictEqual(candidates[0].executable, 'agent');
     assert.strictEqual(candidates[1].executable, 'cursor-agent');
+    assert.strictEqual(candidates.length, 2);
   });
 });
