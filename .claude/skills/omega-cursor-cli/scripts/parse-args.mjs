@@ -14,7 +14,7 @@ export function assertNonEmptyPrompt(prompt) {
  * The `--` sentinel passes everything after it verbatim as the prompt.
  *
  * @param {string[]} argv - process.argv.slice(2)
- * @returns {{ prompt: string, model: string, outputJson: boolean, yolo: boolean, trust: boolean, approveMcps: boolean, mode: string, plan: boolean, timeoutMs: number, help: boolean }}
+ * @returns {{ prompt: string, model: string, outputJson: boolean, yolo: boolean, trust: boolean, approveMcps: boolean, mode: string, plan: boolean, sandbox: string, timeoutMs: number, help: boolean }}
  */
 export function parseCliArgs(argv) {
   const opts = {
@@ -25,6 +25,7 @@ export function parseCliArgs(argv) {
     approveMcps: false,
     mode: '',
     plan: false,
+    sandbox: '',
     timeoutMs: 0,
     help: false,
     prompt: '',
@@ -53,11 +54,23 @@ export function parseCliArgs(argv) {
       opts.outputJson = true;
       continue;
     }
-    if (token === '--yolo' || token === '--sandbox') {
-      if (token === '--sandbox') {
-        process.stderr.write('Warning: --sandbox is deprecated; use --yolo instead.\n');
-      }
+    if (token === '--yolo') {
       opts.yolo = true;
+      continue;
+    }
+    if (token === '--sandbox') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) {
+        throw new Error(
+          'Missing value for --sandbox; expected enabled or disabled (use --yolo for auto-approve)'
+        );
+      }
+      const sandbox = value.trim().toLowerCase();
+      if (sandbox !== 'enabled' && sandbox !== 'disabled') {
+        throw new Error('Invalid value for --sandbox; expected enabled or disabled');
+      }
+      opts.sandbox = sandbox;
+      i++;
       continue;
     }
     if (token === '--trust') {

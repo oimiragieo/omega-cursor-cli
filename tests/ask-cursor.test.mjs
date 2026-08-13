@@ -62,9 +62,23 @@ describe('parseCliArgs', () => {
     assert.throws(() => parseCliArgs(['--model']), /Missing value for --model/);
   });
 
-  it('--sandbox is a deprecated alias for --yolo', () => {
-    const opts = parseCliArgs(['prompt', '--sandbox']);
-    assert.strictEqual(opts.yolo, true);
+  it('parses --sandbox enabled|disabled', () => {
+    const enabled = parseCliArgs(['prompt', '--sandbox', 'enabled']);
+    assert.strictEqual(enabled.sandbox, 'enabled');
+    assert.strictEqual(enabled.yolo, false);
+    const disabled = parseCliArgs(['prompt', '--sandbox', 'disabled']);
+    assert.strictEqual(disabled.sandbox, 'disabled');
+  });
+
+  it('rejects bare --sandbox (not a --yolo alias)', () => {
+    assert.throws(
+      () => parseCliArgs(['prompt', '--sandbox']),
+      /Missing value for --sandbox.*--yolo/
+    );
+  });
+
+  it('throws on invalid sandbox value', () => {
+    assert.throws(() => parseCliArgs(['--sandbox', 'yolo']), /Invalid value for --sandbox/);
   });
 });
 
@@ -89,6 +103,7 @@ describe('buildCursorArgs', () => {
       approveMcps: false,
       mode: '',
       plan: false,
+      sandbox: '',
     });
     assert.deepStrictEqual(args, ['--print', '--output-format', 'text', 'hi']);
   });
@@ -96,13 +111,14 @@ describe('buildCursorArgs', () => {
   it('constructs required args and optional flags', () => {
     const args = buildCursorArgs({
       prompt: 'analyze file',
-      model: 'claude-4.6-sonnet-medium',
+      model: 'claude-sonnet-5-thinking-medium',
       outputJson: true,
       yolo: true,
       trust: false,
       approveMcps: true,
       mode: 'plan',
       plan: false,
+      sandbox: 'disabled',
     });
     assert.deepStrictEqual(args, [
       '--print',
@@ -112,8 +128,10 @@ describe('buildCursorArgs', () => {
       '--approve-mcps',
       '--mode',
       'plan',
+      '--sandbox',
+      'disabled',
       '--model',
-      'claude-4.6-sonnet-medium',
+      'claude-sonnet-5-thinking-medium',
       'analyze file',
     ]);
   });
@@ -128,23 +146,26 @@ describe('buildCursorArgs', () => {
       approveMcps: false,
       mode: '',
       plan: true,
+      sandbox: '',
     });
     assert.deepStrictEqual(args, ['--print', '--output-format', 'text', '--trust', '--plan', 'hi']);
   });
 });
 
 describe('getExecutables', () => {
-  it('returns Windows-first candidates', () => {
+  it('returns Windows-first candidates without npm package fallback', () => {
     const candidates = getExecutables(['--print', 'x'], true);
     assert.strictEqual(candidates[0].executable, 'cmd.exe');
     assert.deepStrictEqual(candidates[0].args.slice(0, 4), ['/d', '/s', '/c', 'agent']);
     assert.strictEqual(candidates[1].executable, 'cmd.exe');
     assert.deepStrictEqual(candidates[1].args.slice(0, 4), ['/d', '/s', '/c', 'cursor-agent']);
+    assert.ok(!candidates.some((c) => JSON.stringify(c.args).includes('@cursor/agent')));
   });
 
-  it('returns non-Windows candidates', () => {
+  it('returns non-Windows candidates without npm package fallback', () => {
     const candidates = getExecutables(['--print', 'x'], false);
     assert.strictEqual(candidates[0].executable, 'agent');
     assert.strictEqual(candidates[1].executable, 'cursor-agent');
+    assert.strictEqual(candidates.length, 2);
   });
 });

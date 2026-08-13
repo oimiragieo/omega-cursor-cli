@@ -10,4 +10,4 @@ Use this command as a generic entrypoint for analysis or brainstorming.
 node .claude/skills/omega-cursor-cli/scripts/ask-cursor.mjs "PROMPT"
 ```
 
-Optional flags: `--model MODEL`, `--mode plan|ask`, `--plan`, `--json`, `--yolo`, `--trust`, `--approve-mcps`, `--timeout-ms N`.
+Optional flags: `--model MODEL`, `--mode plan|ask`, `--plan`, `--json`, `--yolo`, `--trust`, `--approve-mcps`, `--sandbox enabled|disabled`, `--timeout-ms N`.

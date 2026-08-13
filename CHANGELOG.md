@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Docs/harness: sync with Cursor CLI `2026.08.11` and official docs (Exa research 2026-08-13).
+- Install: replace dead `npm install -g @cursor/agent` / `npx @cursor/agent` paths with `curl https://cursor.com/install` (Windows: `irm … | iex`).
+- Feat: `--sandbox enabled|disabled` now forwards to `cursor-agent --sandbox` (no longer a deprecated `--yolo` alias).
+- Auth: document `CURSOR_API_KEY`; `verify-setup.mjs` accepts it as authenticated.
+- Docs: refresh model examples to live catalog IDs (`claude-sonnet-5-thinking-medium`, `claude-opus-5-thinking-high`, `gpt-5.6-sol-high`, `cursor-grok-4.6-high`, `gemini-3.7-flash-high`); drop unreliable bracket-override guidance.
+- Docs: GitHub Actions example uses curl install + `CURSOR_API_KEY` instead of `CURSOR_TOKEN` / npm.
+
 - Docs: refresh model guidance for tiered Cursor IDs (`composer-2.5-fast`, `claude-4.6-sonnet-medium`, `claude-opus-4-8-high`); remove stale bare IDs (`claude-4.6-opus`, `composer-1.5`).
 - Docs: document bracket model override syntax, `--list-models`, and expanded model families (Grok, Kimi, GLM).
 - Docs: fix Copilot CLI section — this wrapper invokes Cursor Agent, not Copilot.
